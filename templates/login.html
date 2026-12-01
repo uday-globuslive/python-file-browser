@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Login · {{ app_title }}{% endblock %}
+{% block body %}
+<div class="center-wrap">
+  <form class="card" method="post" action="{{ url_for('login') }}">
+    <h1>🗂️ {{ app_title }}</h1>
+    <p class="muted">Please sign in to continue.</p>
+    {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label for="username">Username</label>
+    <input id="username" name="username" autocomplete="username" required autofocus>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn primary block" type="submit">Sign in</button>
+  </form>
+</div>
+{% endblock %}

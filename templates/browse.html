@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}/{{ current }} · {{ app_title }}{% endblock %}
+{% block body %}
+<header class="topbar">
+  <a class="brand" href="{{ url_for('browse') }}">🗂️ {{ app_title }}</a>
+  <div class="topbar-right">
+    <span class="muted small" title="Free disk space on the server">💾 {{ disk.free|filesize }} free of {{ disk.total|filesize }}</span>
+    {% if role == 'admin' %}<button class="btn ghost" id="btn-activity" type="button">📜 Activity</button>{% endif %}
+    <span class="muted small">👤 {{ user }} <span class="role role-{{ role }}">{{ role }}</span></span>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn ghost" type="submit">Logout</button>
+    </form>
+  </div>
+</header>
+
+<main id="browser" class="container"
+      data-path="{{ current }}" data-chunk="{{ chunk_bytes }}" data-max="{{ max_upload }}"
+      data-upload-url="{{ url_for('api_upload') }}" data-mkdir-url="{{ url_for('api_mkdir') }}"
+      data-rename-url="{{ url_for('api_rename') }}" data-move-url="{{ url_for('api_move') }}"
+      data-delete-url="{{ url_for('api_delete') }}" data-search-url="{{ url_for('api_search') }}"
+      data-share-url="{{ url_for('api_share') }}" data-zip-url="{{ url_for('download_zip') }}"
+      {% if role == 'admin' %}data-activity-url="{{ url_for('admin_activity') }}"{% endif %}>
+
+  <nav class="breadcrumbs">
+    {% for name, rel in crumbs %}
+      {% if not loop.last %}<a href="{{ url_for('browse', subpath=rel) }}">{{ name }}</a><span class="sep">/</span>
+      {% else %}<span class="current">{{ name }}</span>{% endif %}
+    {% endfor %}
+    <span class="muted small summary">{{ entries|length }} items · {{ total_size|filesize }}</span>
+  </nav>
+
+  <div class="toolbar">
+    <div class="group">
+      <label class="btn primary">⬆️ Upload files<input type="file" id="file-input" multiple hidden></label>
+      <label class="btn">📂 Upload folder<input type="file" id="folder-input" webkitdirectory multiple hidden></label>
+      <button class="btn" id="btn-mkdir" type="button">➕ New folder</button>
+    </div>
+    <div class="group">
+      <input type="search" id="filter" placeholder="Filter this folder…" aria-label="Filter">
+      <button class="btn" id="btn-search" type="button" title="Search this folder and all subfolders">🔍 Search</button>
+      <select id="sort" aria-label="Sort">
+        {% for value, label in [('name-asc','Name A→Z'),('name-desc','Name Z→A'),('date-desc','Newest first'),('date-asc','Oldest first'),('size-desc','Largest first'),('size-asc','Smallest first'),('type-asc','Type')] %}
+          <option value="{{ value }}" {% if value == sort ~ '-' ~ order %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn" id="btn-view" type="button">▦ Grid</button>
+    </div>
+  </div>
+
+  <div class="bulkbar">
+    <label><input type="checkbox" id="select-all"> <span id="sel-count">Select all</span></label>
+    <button class="btn bulk" id="bulk-zip" type="button" disabled>⬇️ Download ZIP</button>
+    {% if can_modify %}
+      <button class="btn bulk" id="bulk-move" type="button" disabled>↪️ Move</button>
+      <button class="btn bulk danger-outline" id="bulk-delete" type="button" disabled>🗑️ Delete</button>
+    {% endif %}
+  </div>
+
+  <div id="items" class="items list">
+    {% for e in entries %}
+      {% set href = url_for('browse', subpath=e.rel) if e.is_dir else url_for('file', rel=e.rel) %}
+      <div class="item" data-rel="{{ e.rel }}" data-name="{{ e.name }}" data-kind="{{ e.kind }}" data-size="{{ e.size }}"
+           {% if not e.is_dir %}data-file="{{ href }}"{% endif %}>
+        <input type="checkbox" class="sel" aria-label="Select {{ e.name }}">
+        <a class="thumb" href="{{ href }}" tabindex="-1">
+          {% if e.kind == 'image' %}<img data-src="{{ href }}" alt="" loading="lazy">{% endif %}
+          <span class="icon">{{ e.icon }}</span>
+        </a>
+        <a class="name" href="{{ href }}" title="{{ e.name }}">{{ e.name }}</a>
+        <span class="size">{{ '—' if e.is_dir else e.size|filesize }}</span>
+        <span class="date">{{ e.mtime|datetime }}</span>
+        <span class="actions">
+          <button class="icon-btn" data-act="download" type="button" title="Download{{ ' as ZIP' if e.is_dir }}">⬇️</button>
+          {% if share_enabled %}<button class="icon-btn" data-act="share" type="button" title="Create share link">🔗</button>{% endif %}
+          {% if can_modify %}
+            <button class="icon-btn" data-act="rename" type="button" title="Rename">✏️</button>
+            <button class="icon-btn" data-act="delete" type="button" title="Delete">🗑️</button>
+          {% endif %}
+        </span>
+      </div>
+    {% else %}
+      <div class="empty">📭 This folder is empty.<br>Drag &amp; drop files or folders anywhere on this page to upload.</div>
+    {% endfor %}
+  </div>
+  <p class="muted small hint">Tip: drag &amp; drop files or whole folders anywhere on the page to upload. Use ← → in the preview to browse media.</p>
+</main>
+
+<div id="drop-overlay" class="drop-overlay" hidden><div>📥 Drop to upload into <b>/{{ current }}</b></div></div>
+
+<section id="upload-panel" class="upload-panel" hidden>
+  <header><span id="upload-title">Uploads</span><button class="icon-btn" id="upload-close" type="button" title="Hide">✕</button></header>
+  <div id="upload-list"></div>
+</section>
+
+<div id="preview" class="modal preview" hidden>
+  <div class="preview-bar">
+    <span id="preview-title" class="ellipsis"></span><span class="spacer"></span>
+    <a id="preview-open" class="btn" href="#" target="_blank" rel="noopener">↗ Open</a>
+    <a id="preview-download" class="btn" href="#">⬇️ Download</a>
+    <button class="btn" id="preview-close" type="button">✕</button>
+  </div>
+  <button class="nav prev" id="preview-prev" type="button" aria-label="Previous">‹</button>
+  <div id="preview-body" class="preview-body"></div>
+  <button class="nav next" id="preview-next" type="button" aria-label="Next">›</button>
+</div>
+
+<div id="dialog" class="modal" hidden>
+  <form class="dialog" id="dialog-form">
+    <h3 id="dialog-title"></h3>
+    <div id="dialog-message" class="muted"></div>
+    <div id="dialog-field"></div>
+    <div class="dialog-actions">
+      <button type="button" class="btn" id="dialog-cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="dialog-ok">OK</button>
+    </div>
+  </form>
+</div>
+
+<div id="info" class="modal" hidden>
+  <div class="dialog wide">
+    <h3 id="info-title"></h3>
+    <div id="info-body" class="info-body"></div>
+    <div class="dialog-actions"><button type="button" class="btn" id="info-close">Close</button></div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts"></div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}

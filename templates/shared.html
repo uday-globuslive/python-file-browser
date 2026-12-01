@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ name }} · {{ app_title }}{% endblock %}
+{% block body %}
+<div class="center-wrap">
+  <div class="card wide">
+    <h1 class="ellipsis" title="{{ name }}">{{ name }}</h1>
+    <p class="muted">{{ size|filesize }} · shared by {{ shared_by }} · link expires {{ expires }}</p>
+    <div class="share-preview">
+      {% if kind == 'image' %}<img src="{{ raw_url }}" alt="{{ name }}">
+      {% elif kind == 'video' %}<video src="{{ raw_url }}" controls playsinline preload="metadata"></video>
+      {% elif kind == 'audio' %}<audio src="{{ raw_url }}" controls preload="metadata"></audio>
+      {% elif kind == 'pdf' %}<iframe src="{{ raw_url }}" title="{{ name }}"></iframe>
+      {% endif %}
+    </div>
+    <a class="btn primary block" href="{{ raw_url }}?download=1">⬇️ Download</a>
+  </div>
+</div>
+{% endblock %}

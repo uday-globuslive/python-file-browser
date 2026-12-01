@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }} · {{ app_title }}{% endblock %}
+{% block body %}
+<div class="center-wrap">
+  <div class="card">
+    <h1>⚠️ Error {{ code }}</h1>
+    <p class="muted">{{ message }}</p>
+    <a class="btn primary block" href="{{ url_for('browse') if user else url_for('login') }}">Go back</a>
+  </div>
+</div>
+{% endblock %}
